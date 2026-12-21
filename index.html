@@ -9,10 +9,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fiszki">
 <meta name="theme-color" content="#ff5a36">
+<script>try{const t=localStorage.getItem("fiszki-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111219);--ink:light-dark(#14161f,#f2f2f5);--mut:light-dark(#5d6070,#a3a6b5);--line:light-dark(#e6e6ec,#2a2c38);--card:light-dark(#ffffff,#1a1c25);--acc:#ff5a36;--soft:light-dark(#fff1ec,#2a1712);--ok:#1f9d55;--bad:#d93a3a}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111219);--ink:light-dark(#14161f,#f2f2f5);--mut:light-dark(#5d6070,#a3a6b5);--line:light-dark(#e6e6ec,#2a2c38);--card:light-dark(#ffffff,#1a1c25);--acc:#ff5a36;--hdr:light-dark(#ff5a36,#9c3520);--soft:light-dark(#fff1ec,#2a1712);--ok:#1f9d55;--bad:#d93a3a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -26,17 +29,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <body>
 
 <style>
-header{background:var(--acc);color:#fff;padding:22px 16px 26px}
+header{background:var(--hdr);color:#fff;padding:22px 16px 26px}
 header .in{max-width:760px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
 header h1{font-size:clamp(34px,8vw,48px)}
 header p{margin:6px 0 0;opacity:.9}
-header .btns{display:flex;gap:8px}
-header .pri{background:#fff;color:var(--acc)}
+header .btns{display:flex;flex-wrap:wrap;gap:8px}
+#themeBtn{width:44px;padding:0;display:grid;place-items:center}#themeBtn svg{width:22px;height:22px}
+header .pri{background:#fff;color:var(--hdr)}
 header .sec{background:rgba(255,255,255,.2);color:#fff}
 </style>
 <header><div class="in">
   <div><h1>Fiszki</h1><p id="count">Ładowanie…</p></div>
-  <div class="btns"><button class="sec" id="bakBtn">Kopia</button><button class="sec" id="studyBtn" hidden>Nauka</button><button class="pri" id="addBtn">+ Dodaj</button></div>
+  <div class="btns"><button class="sec" id="themeBtn" aria-label="Motyw"></button><button class="sec" id="bakBtn">Kopia</button><button class="sec" id="studyBtn" hidden>Nauka</button><button class="pri" id="addBtn">+ Dodaj</button></div>
 </div></header>
 
 <style>
@@ -124,6 +128,8 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:
   <p id="bakMsg" style="color:var(--mut);font-size:14px"></p>
   <div class="bar"><button class="ghost" id="bakClose">Zamknij</button></div>
 </div></div>
+
+<div id="toast" hidden role="status" style="position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;text-align:center"></div>
 
 <section id="study" hidden aria-label="Tryb nauki"><div class="sIn">
   <div class="sTop"><button class="ghost" id="closeStudy">← Wróć</button><b id="sCount"></b></div>
@@ -301,6 +307,28 @@ document.addEventListener('keydown',e=>{if($('study').hidden||!studyAnswer||idx>
 $('studyBtn').onclick=startStudy;
 $('closeStudy').onclick=()=>{$('study').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('editOv').hidden)closeEdit();else if(!$('delOv').hidden)$('delNo').click();else if(!$('bakOv').hidden)$('bakClose').click();else $('study').hidden=true}});
+
+/* ---- motyw ---- */
+const ICONS={
+  auto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>',
+  light:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  dark:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>'};
+const NAMES={auto:'Motyw: automatyczny (jak w telefonie)',light:'Motyw: jasny',dark:'Motyw: ciemny'};
+const ORDER=['auto','light','dark'];
+let theme='auto';try{theme=localStorage.getItem('fiszki-theme')||'auto'}catch{}
+if(!ORDER.includes(theme))theme='auto';
+const mq=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const r=document.documentElement;
+  if(theme==='auto')delete r.dataset.theme;else r.dataset.theme=theme;
+  const dark=theme==='dark'||(theme==='auto'&&mq.matches);
+  document.querySelector('meta[name=theme-color]').content=dark?'#9c3520':'#ff5a36';
+  $('themeBtn').innerHTML=ICONS[theme];$('themeBtn').setAttribute('aria-label',NAMES[theme]);$('themeBtn').title=NAMES[theme];
+}
+$('themeBtn').onclick=()=>{theme=ORDER[(ORDER.indexOf(theme)+1)%3];try{localStorage.setItem('fiszki-theme',theme)}catch{};applyTheme();toast(NAMES[theme])};
+mq.addEventListener?.('change',applyTheme);
+let toastT;function toast(t){let el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,1600)}
+applyTheme();
 
 /* ---- start ---- */
 render();
