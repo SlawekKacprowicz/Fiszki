@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiszki</title>
+<meta name="claude:search" content="Aplikacja do fiszek do nauki. Można dodawać, edytować i usuwać fiszki z pytaniem i odpowiedzią oraz dołączać zdjęcie zrobione aparatem telefonu. Ma listę z wyszukiwarką i tryb nauki z odwracaniem kart, jak Anki lub Quizlet.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fiszki">
+<meta name="theme-color" content="#ff5a36">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111219);--ink:light-dark(#14161f,#f2f2f5);--mut:light-dark(#5d6070,#a3a6b5);--line:light-dark(#e6e6ec,#2a2c38);--card:light-dark(#ffffff,#1a1c25);--acc:#ff5a36;--soft:light-dark(#fff1ec,#2a1712);--ok:#1f9d55;--bad:#d93a3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:#fff}.sec{background:var(--soft);color:var(--ink)}.ghost{background:none;color:var(--ink);border:1px solid var(--line)}.danger{background:none;color:var(--bad);border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#fff;padding:22px 16px 26px}
+header .in{max-width:760px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(34px,8vw,48px)}
+header p{margin:6px 0 0;opacity:.9}
+header .btns{display:flex;gap:8px}
+header .pri{background:#fff;color:var(--acc)}
+header .sec{background:rgba(255,255,255,.2);color:#fff}
+</style>
+<header><div class="in">
+  <div><h1>Fiszki</h1><p id="count">Ładowanie…</p></div>
+  <div class="btns"><button class="sec" id="bakBtn">Kopia</button><button class="sec" id="studyBtn" hidden>Nauka</button><button class="pri" id="addBtn">+ Dodaj</button></div>
+</div></header>
+
+<style>
+main{max-width:760px;margin:auto;padding:16px}
+#search{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
+#note{color:var(--mut);font-size:14px;margin:0 0 12px}
+#list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.thumb{width:72px;height:72px;border-radius:10px;object-fit:cover;background:var(--soft);display:grid;place-items:center;color:var(--acc);font:700 26px "Space Grotesk",system-ui,sans-serif}
+.row h3{font-size:19px;overflow-wrap:anywhere}
+.row p{margin:2px 0 8px;color:var(--mut);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{min-height:38px;padding:0 12px;font-size:14px}
+.empty{text-align:center;padding:48px 16px;color:var(--mut)}
+.empty b{display:block;font:700 26px "Space Grotesk",system-ui,sans-serif;color:var(--ink);margin-bottom:6px}
+</style>
+<main>
+  <input id="search" type="search" placeholder="Szukaj fiszek" aria-label="Szukaj fiszek">
+  <p id="note" hidden></p>
+  <div id="list"></div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,10,16,.55);display:grid;place-items:end center;z-index:10;padding:0}
+.ov[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.ov{place-items:center}.sheet{border-radius:20px}}
+.sheet h2{font-size:26px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+#preview{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--soft);margin-bottom:8px}
+.photoBtns{display:flex;gap:8px;flex-wrap:wrap}
+.bar{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+#err{color:var(--bad);font-size:14px;min-height:1em;margin:8px 0 0}
+</style>
+<div class="ov" id="editOv" hidden><form class="sheet" id="editForm" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+  <h2 id="editTitle">Nowa fiszka</h2>
+  <label for="front">Przód (pytanie)</label>
+  <textarea id="front" rows="2" required placeholder="np. apple"></textarea>
+  <label for="back">Tył (odpowiedź)</label>
+  <textarea id="back" rows="3" required placeholder="np. jabłko"></textarea>
+  <label>Zdjęcie</label>
+  <img id="preview" alt="Podgląd zdjęcia" hidden>
+  <div class="photoBtns">
+    <button type="button" class="sec" id="camBtn">📷 Zrób zdjęcie</button>
+    <button type="button" class="ghost" id="galBtn">Wybierz z galerii</button>
+    <button type="button" class="danger" id="rmPhoto" hidden>Usuń zdjęcie</button>
+  </div>
+  <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galIn" accept="image/*" hidden>
+  <p id="err"></p>
+  <div class="bar"><button type="button" class="ghost" id="cancelBtn">Anuluj</button><button type="submit" class="pri" id="saveBtn">Zapisz</button></div>
+</form></div>
+
+<div class="ov" id="delOv" hidden><div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="delTitle">
+  <h2 id="delTitle">Usunąć tę fiszkę?</h2>
+  <p id="delText" style="color:var(--mut);overflow-wrap:anywhere"></p>
+  <div class="bar"><button class="ghost" id="delNo">Anuluj</button><button class="pri" style="background:var(--bad)" id="delYes">Usuń</button></div>
+</div></div>
+
+<style>
+#study{position:fixed;inset:0;background:var(--bg);z-index:5;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#study[hidden]{display:none}
+.sIn{max-width:560px;margin:auto;display:grid;gap:14px}
+.sTop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.prog{height:8px;background:var(--soft);border-radius:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.flip{perspective:1200px;cursor:pointer}
+.flipIn{position:relative;min-height:400px;transition:transform .5s;transform-style:preserve-3d}
+.flip.on .flipIn{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center}
+.face.b{transform:rotateY(180deg);border-color:var(--acc)}
+.face small{color:var(--mut);font-weight:600}
+.face img{max-width:100%;max-height:220px;border-radius:12px;object-fit:contain}
+.face div{font:700 clamp(22px,6vw,30px)/1.2 "Space Grotesk",system-ui,sans-serif;overflow-wrap:anywhere}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{text-align:center;color:var(--mut);font-size:14px}
+</style>
+<div class="ov" id="bakOv" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bakTitle">
+  <h2 id="bakTitle">Kopia zapasowa</h2>
+  <p style="color:var(--mut)">Fiszki są zapisane tylko na tym urządzeniu. Zrób kopię do pliku, żeby ich nie stracić albo przenieść na inny telefon.</p>
+  <div class="photoBtns"><button class="pri" id="expBtn">Zapisz kopię do pliku</button><button class="ghost" id="impBtn">Wczytaj kopię z pliku</button></div>
+  <input type="file" id="impIn" accept=".json,application/json" hidden>
+  <p id="bakMsg" style="color:var(--mut);font-size:14px"></p>
+  <div class="bar"><button class="ghost" id="bakClose">Zamknij</button></div>
+</div></div>
+
+<section id="study" hidden aria-label="Tryb nauki"><div class="sIn">
+  <div class="sTop"><button class="ghost" id="closeStudy">← Wróć</button><b id="sCount"></b></div>
+  <div class="prog"><i id="sProg"></i></div>
+  <div id="sBody"></div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cards=[],loaded=false,editing=null,photo=null,toDelete=null,idb=null;
+const urls=new Map();
+const imgUrl=c=>{if(!c.image)return'';if(!urls.has(c.id))urls.set(c.id,URL.createObjectURL(c.image));return urls.get(c.id)};
+const dropUrl=id=>{if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}};
+
+/* ---- IndexedDB ---- */
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('fiszki',1);r.onupgradeneeded=()=>r.result.createObjectStore('cards',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function tx(mode,fn){return new Promise((res,rej)=>{const t=idb.transaction('cards',mode),s=t.objectStore('cards');const out=fn(s);t.oncomplete=()=>res(out?.result);t.onerror=t.onabort=()=>rej(t.error)})}
+const getAll=()=>tx('readonly',s=>s.getAll());
+const put=c=>tx('readwrite',s=>{s.put(c)});
+const del=id=>tx('readwrite',s=>{s.delete(id)});
+async function reload(){cards=(await getAll()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));loaded=true;render()}
+const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+
+const plural=n=>n+' '+(n===1?'fiszka':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'fiszki':'fiszek');
+function setNote(t){$('note').hidden=!t;$('note').textContent=t||''}
+
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  const list=q?cards.filter(c=>(c.front+' '+c.back).toLowerCase().includes(q)):cards;
+  $('count').textContent=loaded?plural(cards.length):'Ładowanie…';
+  $('studyBtn').hidden=!cards.length;
+  if(loaded&&!cards.length){$('list').innerHTML='<div class="empty"><b>Brak fiszek</b>Dotknij „+ Dodaj”, aby utworzyć pierwszą.</div>';return}
+  if(q&&!list.length){$('list').innerHTML='<div class="empty">Nic nie znaleziono.</div>';return}
+  $('list').innerHTML=list.map(c=>`<article class="row">
+    ${c.image?`<img class="thumb" src="${imgUrl(c)}" alt="">`:`<div class="thumb">${esc((c.front||'?').trim().charAt(0).toUpperCase())}</div>`}
+    <div><h3>${esc(c.front)}</h3><p>${esc(c.back)}</p>
+    <div class="acts"><button class="ghost" data-e="${esc(c.id)}">Edytuj</button><button class="danger" data-d="${esc(c.id)}">Usuń</button></div></div>
+  </article>`).join('');
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const c=cards.find(x=>x.id===(b.dataset.e||b.dataset.d));if(!c)return;
+  if(b.dataset.e)openEdit(c);else{toDelete=c;$('delText').textContent=c.front;$('delOv').hidden=false;$('delNo').focus()}
+});
+$('search').addEventListener('input',render);
+
+/* ---- edycja ---- */
+let previewUrl='';
+function showPhoto(){
+  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}
+  if(photo)previewUrl=URL.createObjectURL(photo);
+  $('preview').hidden=!photo;if(photo)$('preview').src=previewUrl;
+  $('rmPhoto').hidden=!photo;
+  $('camBtn').textContent=photo?'📷 Zrób nowe zdjęcie':'📷 Zrób zdjęcie';
+}
+function openEdit(c){
+  if(!idb){setNote('Pamięć przeglądarki jest niedostępna (np. tryb prywatny Safari).');return}
+  editing=c||null;
+  $('editTitle').textContent=c?'Edytuj fiszkę':'Nowa fiszka';
+  $('front').value=c?.front||'';$('back').value=c?.back||'';
+  photo=c?.image||null;$('err').textContent='';
+  showPhoto();$('editOv').hidden=false;$('front').focus();
+}
+function closeEdit(){$('editOv').hidden=true;editing=null;photo=null;showPhoto();$('camIn').value='';$('galIn').value=''}
+$('addBtn').onclick=()=>openEdit(null);
+$('cancelBtn').onclick=closeEdit;
+$('camBtn').onclick=()=>$('camIn').click();
+$('galBtn').onclick=()=>$('galIn').click();
+$('rmPhoto').onclick=()=>{photo=null;showPhoto()};
+
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    const s=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    const cv=document.createElement('canvas');cv.width=Math.round(img.naturalWidth*s);cv.height=Math.round(img.naturalHeight*s);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    return await new Promise(r=>cv.toBlob(b=>r(b||file),'image/jpeg',.82));
+  }catch{return file}finally{URL.revokeObjectURL(url)}
+}
+for(const id of['camIn','galIn'])$(id).addEventListener('change',async e=>{
+  const f=e.target.files?.[0];if(!f)return;
+  $('err').textContent='Przygotowuję zdjęcie…';
+  photo=await shrink(f);$('err').textContent='';showPhoto();e.target.value='';
+});
+$('editForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const front=$('front').value.trim(),back=$('back').value.trim();
+  if(!front||!back){$('err').textContent='Uzupełnij przód i tył fiszki.';return}
+  $('saveBtn').disabled=true;
+  try{
+    const c={id:editing?.id||newId(),front,back,image:photo||null,createdAt:editing?.createdAt||Date.now(),updatedAt:Date.now()};
+    await put(c);dropUrl(c.id);closeEdit();await reload();
+  }catch{$('err').textContent='Nie udało się zapisać (brak miejsca w pamięci?).'}
+  finally{$('saveBtn').disabled=false}
+});
+
+/* ---- usuwanie ---- */
+$('delNo').onclick=()=>{$('delOv').hidden=true;toDelete=null};
+$('delYes').onclick=async()=>{
+  const c=toDelete;$('delOv').hidden=true;toDelete=null;if(!c)return;
+  try{await del(c.id);dropUrl(c.id);await reload()}catch{setNote('Nie udało się usunąć fiszki.')}
+};
+
+/* ---- kopia zapasowa ---- */
+const toDataUrl=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+function fromDataUrl(u){const[m,d]=u.split(',');const bin=atob(d);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:(m.match(/data:([^;]+)/)||[])[1]||'image/jpeg'})}
+$('bakBtn').onclick=()=>{$('bakMsg').textContent='';$('bakOv').hidden=false};
+$('bakClose').onclick=()=>{$('bakOv').hidden=true};
+$('expBtn').onclick=async()=>{
+  $('bakMsg').textContent='Przygotowuję plik…';
+  const out=[];for(const c of cards)out.push({...c,image:c.image?await toDataUrl(c.image):null});
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const name=`fiszki-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;
+  const file=new File([JSON.stringify({app:'fiszki',version:1,cards:out})],name,{type:'application/json'});
+  try{
+    if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Fiszki – kopia'});$('bakMsg').textContent='Gotowe.';return}
+  }catch(err){if(err?.name==='AbortError'){$('bakMsg').textContent='';return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('bakMsg').textContent='Plik zapisany w Pobranych.';
+};
+$('impBtn').onclick=()=>$('impIn').click();
+$('impIn').addEventListener('change',async e=>{
+  const f=e.target.files?.[0];e.target.value='';if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());if(!Array.isArray(data.cards))throw 0;
+    let n=0;
+    for(const c of data.cards){
+      if(typeof c.front!=='string'||typeof c.back!=='string')continue;
+      await put({id:typeof c.id==='string'?c.id:newId(),front:c.front,back:c.back,image:typeof c.image==='string'&&c.image.startsWith('data:image/')?fromDataUrl(c.image):null,createdAt:+c.createdAt||Date.now(),updatedAt:Date.now()});
+      dropUrl(c.id);n++;
+    }
+    await reload();$('bakMsg').textContent=`Wczytano: ${plural(n)}.`;
+  }catch{$('bakMsg').textContent='To nie jest poprawny plik kopii fiszek.'}
+});
+
+/* ---- nauka ---- */
+let deck=[],idx=0,known=0;
+function startStudy(){deck=[...cards].sort(()=>Math.random()-.5);idx=0;known=0;$('study').hidden=false;drawStudy()}
+function drawStudy(){
+  $('sProg').style.width=(deck.length?idx/deck.length*100:0)+'%';
+  if(idx>=deck.length){
+    $('sCount').textContent='Koniec';
+    $('sBody').innerHTML=`<div class="empty"><b>Koniec!</b>Znasz ${known} z ${deck.length} fiszek.</div><button class="pri" id="again" style="width:100%">Jeszcze raz</button>`;
+    $('again').onclick=startStudy;return;
+  }
+  const c=deck[idx];$('sCount').textContent=`${idx+1} / ${deck.length}`;
+  $('sBody').innerHTML=`<div class="flip" id="flip" role="button" tabindex="0" aria-label="Odwróć fiszkę"><div class="flipIn">
+    <div class="face"><small>PYTANIE</small>${c.image?`<img src="${imgUrl(c)}" alt="">`:''}<div>${esc(c.front)}</div></div>
+    <div class="face b"><small>ODPOWIEDŹ</small><div>${esc(c.back)}</div></div></div></div>
+    <p class="hint" id="hint">Dotknij fiszki, aby zobaczyć odpowiedź</p>
+    <div class="ans" id="ans" hidden><button class="danger" id="no">✕ Nie umiem</button><button class="pri" style="background:var(--ok)" id="yes">✓ Umiem</button></div>`;
+  const flip=()=>{$('flip').classList.toggle('on');const on=$('flip').classList.contains('on');$('ans').hidden=!on;$('hint').hidden=on};
+  $('flip').onclick=flip;$('flip').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}};
+  $('yes').onclick=()=>{known++;idx++;drawStudy()};$('no').onclick=()=>{idx++;drawStudy()};
+}
+$('studyBtn').onclick=startStudy;
+$('closeStudy').onclick=()=>{$('study').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('editOv').hidden)closeEdit();else if(!$('delOv').hidden)$('delNo').click();else if(!$('bakOv').hidden)$('bakClose').click();else $('study').hidden=true}});
+
+/* ---- start ---- */
+render();
+(async()=>{
+  try{idb=await openDB();navigator.storage?.persist?.().catch(()=>{});await reload()}
+  catch{loaded=true;render();setNote('Pamięć przeglądarki jest niedostępna (np. tryb prywatny Safari) – fiszek nie da się zapisać.')}
+})();
+}
+</script>
+</body>
+</html>
