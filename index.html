@@ -97,12 +97,15 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:
 </div></div>
 
 <style>
-#study{position:fixed;inset:0;background:var(--bg);z-index:5;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#study{position:fixed;inset:0;background:var(--bg);z-index:5;overflow-y:auto;overflow-x:hidden;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 #study[hidden]{display:none}
 .sIn{max-width:560px;margin:auto;display:grid;gap:14px}
 .sTop{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .prog{height:8px;background:var(--soft);border-radius:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
-.flip{perspective:1200px;cursor:pointer}
+.flip{perspective:1200px;cursor:grab;position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .26s ease-out}
+.flip.drag{transition:none;cursor:grabbing}
+.stamp{position:absolute;top:22px;z-index:3;pointer-events:none;opacity:0;font:700 22px "Space Grotesk",system-ui,sans-serif;padding:4px 12px;border:3px solid;border-radius:10px;background:var(--card)}
+.stamp.y{left:18px;color:var(--ok);transform:rotate(-12deg)}.stamp.n{right:18px;color:var(--bad);transform:rotate(12deg)}
 .flipIn{position:relative;min-height:400px;transition:transform .5s;transform-style:preserve-3d}
 .flip.on .flipIn{transform:rotateY(180deg)}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center}
@@ -270,15 +273,31 @@ function drawStudy(){
     $('again').onclick=startStudy;return;
   }
   const c=deck[idx];$('sCount').textContent=`${idx+1} / ${deck.length}`;
-  $('sBody').innerHTML=`<div class="flip" id="flip" role="button" tabindex="0" aria-label="Odwróć fiszkę"><div class="flipIn">
-    <div class="face"><small>PYTANIE</small>${c.image?`<img src="${imgUrl(c)}" alt="">`:''}<div>${esc(c.front)}</div></div>
-    <div class="face b"><small>ODPOWIEDŹ</small><div>${esc(c.back)}</div></div></div></div>
-    <p class="hint" id="hint">Dotknij fiszki, aby zobaczyć odpowiedź</p>
-    <div class="ans" id="ans" hidden><button class="danger" id="no">✕ Nie umiem</button><button class="pri" style="background:var(--ok)" id="yes">✓ Umiem</button></div>`;
-  const flip=()=>{$('flip').classList.toggle('on');const on=$('flip').classList.contains('on');$('ans').hidden=!on;$('hint').hidden=on};
-  $('flip').onclick=flip;$('flip').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}};
-  $('yes').onclick=()=>{known++;idx++;drawStudy()};$('no').onclick=()=>{idx++;drawStudy()};
+  $('sBody').innerHTML=`<div class="flip" id="flip" role="button" tabindex="0" aria-label="Odwróć fiszkę. Przesuń w prawo: umiem, w lewo: nie umiem"><div class="flipIn">
+    <div class="face"><small>PYTANIE</small>${c.image?`<img src="${imgUrl(c)}" alt="" draggable="false">`:''}<div>${esc(c.front)}</div></div>
+    <div class="face b"><small>ODPOWIEDŹ</small><div>${esc(c.back)}</div></div></div>
+    <span class="stamp y" id="stY">UMIEM</span><span class="stamp n" id="stN">NIE UMIEM</span></div>
+    <p class="hint">Dotknij, aby odwrócić · przesuń <b>w prawo</b> = umiem, <b>w lewo</b> = nie umiem</p>
+    <div class="ans"><button class="danger" id="no">← Nie umiem</button><button class="pri" style="background:var(--ok)" id="yes">Umiem →</button></div>`;
+  const el=$('flip');let sx=0,dx=0,down=false,moved=false,busy=false;
+  const stamps=v=>{$('stY').style.opacity=Math.max(0,Math.min(1,v/100));$('stN').style.opacity=Math.max(0,Math.min(1,-v/100))};
+  const flip=()=>el.classList.toggle('on');
+  const answer=knew=>{
+    if(busy)return;busy=true;stamps(knew?100:-100);
+    el.style.transform=`translateX(${knew?120:-120}vw) rotate(${knew?25:-25}deg)`;
+    setTimeout(()=>{if(knew)known++;idx++;drawStudy()},260);
+  };
+  studyAnswer=answer;
+  el.addEventListener('pointerdown',e=>{if(busy)return;down=true;moved=false;sx=e.clientX;dx=0;el.classList.add('drag');try{el.setPointerCapture(e.pointerId)}catch{}});
+  el.addEventListener('pointermove',e=>{if(!down)return;dx=e.clientX-sx;if(Math.abs(dx)>8)moved=true;if(moved){el.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;stamps(dx)}});
+  el.addEventListener('pointerup',()=>{if(!down)return;down=false;el.classList.remove('drag');
+    if(Math.abs(dx)>90)answer(dx>0);else{el.style.transform='';stamps(0);if(!moved)flip()}});
+  el.addEventListener('pointercancel',()=>{down=false;el.classList.remove('drag');el.style.transform='';stamps(0)});
+  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}};
+  $('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
 }
+let studyAnswer=null;
+document.addEventListener('keydown',e=>{if($('study').hidden||!studyAnswer||idx>=deck.length)return;if(e.key==='ArrowRight')studyAnswer(true);else if(e.key==='ArrowLeft')studyAnswer(false)});
 $('studyBtn').onclick=startStudy;
 $('closeStudy').onclick=()=>{$('study').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('editOv').hidden)closeEdit();else if(!$('delOv').hidden)$('delNo').click();else if(!$('bakOv').hidden)$('bakClose').click();else $('study').hidden=true}});
