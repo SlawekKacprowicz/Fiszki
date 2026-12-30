@@ -54,6 +54,14 @@ main{max-width:760px;margin:auto;padding:16px}
 .row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
 .thumb{width:72px;height:72px;border-radius:10px;object-fit:cover;background:var(--soft);display:grid;place-items:center;color:var(--acc);font:700 26px "Space Grotesk",system-ui,sans-serif}
 .row h3{font-size:19px;overflow-wrap:anywhere}
+.topics{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.topics::-webkit-scrollbar{display:none}
+.topics[hidden]{display:none}
+.topics button{flex:none;min-height:40px;border-radius:999px;padding:0 14px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:14px;white-space:nowrap}
+.topics button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.topics button.man{background:none;border-style:dashed;color:var(--mut)}
+.topics small{opacity:.65;font-weight:500;margin-left:5px}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--acc);margin-bottom:1px;overflow-wrap:anywhere}
 .row p{margin:2px 0 8px;color:var(--mut);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{min-height:38px;padding:0 12px;font-size:14px}
 .empty{text-align:center;padding:48px 16px;color:var(--mut)}
@@ -61,6 +69,7 @@ main{max-width:760px;margin:auto;padding:16px}
 </style>
 <main>
   <input id="search" type="search" placeholder="Szukaj fiszek" aria-label="Szukaj fiszek">
+  <div class="topics" id="topics" aria-label="Tematy"></div>
   <p id="note" hidden></p>
   <div id="list"></div>
 </main>
@@ -75,6 +84,8 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
 textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
 #preview{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--soft);margin-bottom:8px}
 .photoBtns{display:flex;gap:8px;flex-wrap:wrap}
+input.txt{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tchips button{min-height:36px;font-size:13px;padding:0 12px;border-radius:999px;background:var(--soft);color:var(--ink);font-weight:500}
 .tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .tr select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .tr span{color:var(--mut);font-size:14px}.tr a{color:var(--acc);font-size:14px;font-weight:600;margin-left:auto}
@@ -84,6 +95,10 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:
 </style>
 <div class="ov" id="editOv" hidden><form class="sheet" id="editForm" role="dialog" aria-modal="true" aria-labelledby="editTitle">
   <h2 id="editTitle">Nowa fiszka</h2>
+  <label for="topic">Temat</label>
+  <input id="topic" class="txt" list="topicList" maxlength="60" autocomplete="off" placeholder="np. Angielski – jedzenie (opcjonalnie)">
+  <datalist id="topicList"></datalist>
+  <div class="tchips" id="topicChips"></div>
   <label for="front">Przód (pytanie)</label>
   <textarea id="front" rows="2" required placeholder="np. apple"></textarea>
   <div class="tr">
@@ -106,6 +121,20 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:
   <input type="file" id="galIn" accept="image/*" hidden>
   <p id="err"></p>
   <div class="bar"><button type="button" class="ghost" id="cancelBtn">Anuluj</button><button type="submit" class="pri" id="saveBtn">Zapisz</button></div>
+</form></div>
+
+<div class="ov" id="topOv" hidden><form class="sheet" id="topForm" role="dialog" aria-modal="true" aria-labelledby="topTitle">
+  <h2 id="topTitle">Temat</h2>
+  <label for="topName">Nazwa tematu</label>
+  <input id="topName" class="txt" maxlength="60" autocomplete="off" required>
+  <p id="topMsg" style="color:var(--mut);font-size:14px;margin:8px 0 0"></p>
+  <div class="bar"><button type="button" class="ghost" id="topCancel">Anuluj</button><button type="submit" class="pri">Zapisz nazwę</button></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:20px 0 14px">
+  <div class="photoBtns">
+    <button type="button" class="ghost" id="topUngroup">Usuń temat, zostaw fiszki</button>
+    <button type="button" class="danger" id="topDelAll">Usuń temat razem z fiszkami</button>
+  </div>
+  <p style="color:var(--mut);font-size:13px;margin:8px 0 0">„Zostaw fiszki” przenosi je do grupy „Bez tematu”.</p>
 </form></div>
 
 <div class="ov" id="delOv" hidden><div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="delTitle">
@@ -146,7 +175,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:
 <div id="toast" hidden role="status" style="position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;text-align:center"></div>
 
 <section id="study" hidden aria-label="Tryb nauki"><div class="sIn">
-  <div class="sTop"><button class="ghost" id="closeStudy">← Wróć</button><b id="sCount"></b></div>
+  <div class="sTop"><button class="ghost" id="closeStudy">← Wróć</button><span id="sTopic" style="color:var(--mut);font-size:14px;text-align:center;overflow-wrap:anywhere"></span><b id="sCount"></b></div>
   <div class="prog"><i id="sProg"></i></div>
   <div id="sBody"></div>
 </div></section>
@@ -172,23 +201,54 @@ const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+M
 const plural=n=>n+' '+(n===1?'fiszka':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'fiszki':'fiszek');
 function setNote(t){$('note').hidden=!t;$('note').textContent=t||''}
 
+/* ---- tematy ---- */
+const ALL='*';
+const cleanTopic=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,60);
+const topicOf=c=>cleanTopic(c.topic);
+const topicName=t=>t===ALL?'Wszystkie':t||'Bez tematu';
+const topicsPlural=n=>n+' '+(n===1?'temat':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'tematy':'tematów');
+let sel=ALL;try{const v=localStorage.getItem('fiszki-topic');if(v!==null)sel=v}catch{}
+function setSel(t){sel=t;try{localStorage.setItem('fiszki-topic',t)}catch{};render()}
+function topicList(){return[...new Set(cards.map(topicOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'))}
+const inSel=c=>sel===ALL||topicOf(c)===sel;
+
+function renderTopics(){
+  const ts=topicList(),none=cards.filter(c=>!topicOf(c)).length;
+  if(sel!==ALL&&!(sel===''?none:ts.includes(sel)))sel=ALL;
+  const chip=(t,n)=>`<button type="button" data-t="${esc(t)}" aria-pressed="${t===sel}">${esc(topicName(t))}<small>${n}</small></button>`;
+  const html=[chip(ALL,cards.length),...ts.map(t=>chip(t,cards.filter(c=>topicOf(c)===t).length))];
+  if(none&&ts.length)html.push(chip('',none));
+  if(sel!==ALL&&sel!=='')html.push('<button type="button" class="man" id="manTopic">Edytuj temat</button>');
+  $('topics').innerHTML=html.join('');
+  $('topics').hidden=!ts.length;
+  $('topicList').innerHTML=ts.map(t=>`<option value="${esc(t)}">`).join('');
+  return ts;
+}
+$('topics').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='manTopic')return openTopic();
+  setSel(b.dataset.t);
+});
+
 function render(){
+  const ts=loaded?renderTopics():[];
   const q=$('search').value.trim().toLowerCase();
-  const list=q?cards.filter(c=>(c.front+' '+c.back).toLowerCase().includes(q)):cards;
-  $('count').textContent=loaded?plural(cards.length):'Ładowanie…';
-  $('studyBtn').hidden=!cards.length;
+  const inTopic=cards.filter(inSel);
+  const list=q?inTopic.filter(c=>(c.front+' '+c.back+' '+topicOf(c)).toLowerCase().includes(q)):inTopic;
+  $('count').textContent=!loaded?'Ładowanie…':sel===ALL?plural(cards.length)+(ts.length?' · '+topicsPlural(ts.length):''):topicName(sel)+' · '+plural(inTopic.length);
+  $('studyBtn').hidden=!inTopic.length;
   if(loaded&&!cards.length){$('list').innerHTML='<div class="empty"><b>Brak fiszek</b>Dotknij „+ Dodaj”, aby utworzyć pierwszą.</div>';return}
   if(q&&!list.length){$('list').innerHTML='<div class="empty">Nic nie znaleziono.</div>';return}
   $('list').innerHTML=list.map(c=>`<article class="row">
     ${c.image?`<img class="thumb" src="${imgUrl(c)}" alt="">`:`<div class="thumb">${esc((c.front||'?').trim().charAt(0).toUpperCase())}</div>`}
-    <div><h3>${esc(c.front)}</h3><p>${esc(c.back)}</p>
+    <div>${sel===ALL&&topicOf(c)?`<span class="tag">${esc(topicOf(c))}</span>`:''}<h3>${esc(c.front)}</h3><p>${esc(c.back)}</p>
     <div class="acts"><button class="ghost" data-e="${esc(c.id)}">Edytuj</button><button class="danger" data-d="${esc(c.id)}">Usuń</button></div></div>
   </article>`).join('');
 }
 $('list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const c=cards.find(x=>x.id===(b.dataset.e||b.dataset.d));if(!c)return;
-  if(b.dataset.e)openEdit(c);else{toDelete=c;$('delText').textContent=c.front;$('delOv').hidden=false;$('delNo').focus()}
+  if(b.dataset.e)openEdit(c);else{toDelete=c;confirmFn=null;$('delTitle').textContent='Usunąć tę fiszkę?';$('delText').textContent=c.front;$('delOv').hidden=false;$('delNo').focus()}
 });
 $('search').addEventListener('input',render);
 
@@ -239,12 +299,16 @@ function openEdit(c){
   editing=c||null;
   $('editTitle').textContent=c?'Edytuj fiszkę':'Nowa fiszka';
   $('front').value=c?.front||'';$('back').value=c?.back||'';
+  $('topic').value=c?topicOf(c):(sel!==ALL?sel:'');
+  const ts=topicList();
+  $('topicChips').innerHTML=ts.slice(0,12).map(t=>`<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('');
   photo=c?.image||null;$('err').textContent='';
   backAuto=!c;trSeq++;$('trMsg').textContent='';updateGt();
   showPhoto();$('editOv').hidden=false;$('front').focus();
 }
 function closeEdit(){$('editOv').hidden=true;editing=null;photo=null;showPhoto();$('camIn').value='';$('galIn').value=''}
 $('addBtn').onclick=()=>openEdit(null);
+$('topicChips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$('topic').value=b.dataset.t});
 $('cancelBtn').onclick=closeEdit;
 $('camBtn').onclick=()=>$('camIn').click();
 $('galBtn').onclick=()=>$('galIn').click();
@@ -271,17 +335,55 @@ $('editForm').addEventListener('submit',async e=>{
   if(!front||!back){$('err').textContent='Uzupełnij przód i tył fiszki.';return}
   $('saveBtn').disabled=true;
   try{
-    const c={id:editing?.id||newId(),front,back,image:photo||null,createdAt:editing?.createdAt||Date.now(),updatedAt:Date.now()};
-    await put(c);dropUrl(c.id);closeEdit();await reload();
+    const topic=cleanTopic($('topic').value);
+    const c={id:editing?.id||newId(),front,back,topic,image:photo||null,createdAt:editing?.createdAt||Date.now(),updatedAt:Date.now()};
+    await put(c);dropUrl(c.id);closeEdit();
+    if(sel!==ALL&&topic!==sel)sel=topic;
+    try{localStorage.setItem('fiszki-topic',sel)}catch{}
+    await reload();
   }catch{$('err').textContent='Nie udało się zapisać (brak miejsca w pamięci?).'}
   finally{$('saveBtn').disabled=false}
 });
 
 /* ---- usuwanie ---- */
-$('delNo').onclick=()=>{$('delOv').hidden=true;toDelete=null};
+$('delNo').onclick=()=>{$('delOv').hidden=true;toDelete=null;confirmFn=null};
+let confirmFn=null;
 $('delYes').onclick=async()=>{
-  const c=toDelete;$('delOv').hidden=true;toDelete=null;if(!c)return;
+  $('delOv').hidden=true;
+  if(confirmFn){const f=confirmFn;confirmFn=null;return f()}
+  const c=toDelete;toDelete=null;if(!c)return;
   try{await del(c.id);dropUrl(c.id);await reload()}catch{setNote('Nie udało się usunąć fiszki.')}
+};
+function askConfirm(title,text,fn){
+  confirmFn=fn;$('delTitle').textContent=title;$('delText').textContent=text;$('delOv').hidden=false;$('delNo').focus();
+}
+
+/* ---- zarządzanie tematem ---- */
+function openTopic(){
+  $('topTitle').textContent='Temat: '+sel;$('topName').value=sel;
+  $('topMsg').textContent=plural(cards.filter(c=>topicOf(c)===sel).length)+' w tym temacie.';
+  $('topOv').hidden=false;$('topName').focus();
+}
+const closeTopic=()=>{$('topOv').hidden=true};
+$('topCancel').onclick=closeTopic;
+async function retag(from,to){for(const c of cards.filter(c=>topicOf(c)===from))await put({...c,topic:to,updatedAt:Date.now()})}
+$('topForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const to=cleanTopic($('topName').value);if(!to){$('topMsg').textContent='Podaj nazwę tematu.';return}
+  const from=sel;
+  try{await retag(from,to);closeTopic();sel=to;try{localStorage.setItem('fiszki-topic',to)}catch{};await reload()}
+  catch{$('topMsg').textContent='Nie udało się zmienić nazwy.'}
+});
+$('topUngroup').onclick=async()=>{
+  const from=sel;closeTopic();
+  try{await retag(from,'');setSel(ALL);await reload()}catch{setNote('Nie udało się usunąć tematu.')}
+};
+$('topDelAll').onclick=()=>{
+  const from=sel,n=cards.filter(c=>topicOf(c)===from).length;closeTopic();
+  askConfirm('Usunąć temat i '+plural(n)+'?','Temat „'+from+'” i wszystkie jego fiszki zostaną trwale usunięte.',async()=>{
+    try{for(const c of cards.filter(c=>topicOf(c)===from)){await del(c.id);dropUrl(c.id)}setSel(ALL);await reload()}
+    catch{setNote('Nie udało się usunąć fiszek.')}
+  });
 };
 
 /* ---- kopia zapasowa ---- */
@@ -309,7 +411,7 @@ $('impIn').addEventListener('change',async e=>{
     let n=0;
     for(const c of data.cards){
       if(typeof c.front!=='string'||typeof c.back!=='string')continue;
-      await put({id:typeof c.id==='string'?c.id:newId(),front:c.front,back:c.back,image:typeof c.image==='string'&&c.image.startsWith('data:image/')?fromDataUrl(c.image):null,createdAt:+c.createdAt||Date.now(),updatedAt:Date.now()});
+      await put({id:typeof c.id==='string'?c.id:newId(),front:c.front,back:c.back,topic:cleanTopic(c.topic),image:typeof c.image==='string'&&c.image.startsWith('data:image/')?fromDataUrl(c.image):null,createdAt:+c.createdAt||Date.now(),updatedAt:Date.now()});
       dropUrl(c.id);n++;
     }
     await reload();$('bakMsg').textContent=`Wczytano: ${plural(n)}.`;
@@ -318,7 +420,7 @@ $('impIn').addEventListener('change',async e=>{
 
 /* ---- nauka ---- */
 let deck=[],idx=0,known=0;
-function startStudy(){deck=[...cards].sort(()=>Math.random()-.5);idx=0;known=0;$('study').hidden=false;drawStudy()}
+function startStudy(){deck=cards.filter(inSel).sort(()=>Math.random()-.5);$('sTopic').textContent=topicName(sel);idx=0;known=0;$('study').hidden=false;drawStudy()}
 function drawStudy(){
   $('sProg').style.width=(deck.length?idx/deck.length*100:0)+'%';
   if(idx>=deck.length){
@@ -354,7 +456,7 @@ let studyAnswer=null;
 document.addEventListener('keydown',e=>{if($('study').hidden||!studyAnswer||idx>=deck.length)return;if(e.key==='ArrowRight')studyAnswer(true);else if(e.key==='ArrowLeft')studyAnswer(false)});
 $('studyBtn').onclick=startStudy;
 $('closeStudy').onclick=()=>{$('study').hidden=true};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('editOv').hidden)closeEdit();else if(!$('delOv').hidden)$('delNo').click();else if(!$('bakOv').hidden)$('bakClose').click();else $('study').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('topOv').hidden)closeTopic();else if(!$('editOv').hidden)closeEdit();else if(!$('delOv').hidden)$('delNo').click();else if(!$('bakOv').hidden)$('bakClose').click();else $('study').hidden=true}});
 
 /* ---- motyw ---- */
 const ICONS={
